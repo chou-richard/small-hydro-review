@@ -1,4 +1,4 @@
-import {REVIEW_TEMPLATE_BASE64} from './review-template-data.js';
+import {REVIEW_TEMPLATE_BASE64} from './review-template-data.js?v=2';
 import './jszip.min.js';
 
 const W='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -20,19 +20,13 @@ function capText(value){return Number.isInteger(value)?String(value):Number(valu
 function safeDate(value){const date=value?new Date(value):new Date();return Number.isNaN(date.getTime())?new Date():date}
 function dateParts(value){return Object.fromEntries(new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',year:'numeric',month:'numeric',day:'numeric'}).formatToParts(safeDate(value)).map(part=>[part.type,part.value]))}
 
-// Keep the source paragraph and run properties, including the template's Kai font.
-function setParagraphText(paragraph,value,fallbackRun){
+// The source paragraph and runs stay in place. Only empty field slots gain a new run.
+function appendToEmptyParagraph(paragraph,value){
   if(!paragraph)throw new Error('評分表範本缺少預期的段落');
-  const document=paragraph.ownerDocument;
-  const existingRun=descendants(paragraph,'r')[0]||fallbackRun;
-  const runProperties=existingRun&&children(existingRun,'rPr')[0]?.cloneNode(true);
-  for(const child of Array.from(paragraph.childNodes)){
-    if(child.nodeType!==1||child.namespaceURI!==W||child.localName!=='pPr')paragraph.removeChild(child);
-  }
+  if(descendants(paragraph,'t').some(text=>text.textContent))throw new Error('評分表範本欄位已含文字，無法安全填入');
   const lines=String(value??'').replace(/\r\n?/g,'\n').split('\n');
   if(lines.length===1&&lines[0]==='')return;
-  const run=document.createElementNS(W,'w:r');
-  if(runProperties)run.appendChild(runProperties);
+  const document=paragraph.ownerDocument,run=document.createElementNS(W,'w:r');
   lines.forEach((line,index)=>{
     if(index)run.appendChild(document.createElementNS(W,'w:br'));
     const text=document.createElementNS(W,'w:t');
@@ -43,12 +37,35 @@ function setParagraphText(paragraph,value,fallbackRun){
   paragraph.appendChild(run);
 }
 
-function setCellText(cell,value){
+function fillEmptyCell(cell,value){
   if(!cell)throw new Error('評分表範本缺少預期的儲存格');
   const paragraphs=children(cell,'p');
   if(!paragraphs.length)throw new Error('評分表範本儲存格缺少段落');
-  setParagraphText(paragraphs[0],value);
-  for(const paragraph of paragraphs.slice(1))setParagraphText(paragraph,'');
+  if(paragraphs.some(paragraph=>descendants(paragraph,'t').some(text=>text.textContent)))throw new Error('評分表範本欄位已含文字，無法安全填入');
+  appendToEmptyParagraph(paragraphs[0],value);
+}
+
+function changeExistingCellText(cell,expected,value){
+  const texts=descendants(cell,'t');
+  if(texts.length!==1||texts[0].textContent!==expected)throw new Error('評分表範本固定文字已變更');
+  texts[0].textContent=String(value);
+}
+
+function forceKaiFonts(document){
+  const setFont=properties=>{
+    let fonts=children(properties,'rFonts')[0];
+    if(!fonts){fonts=document.createElementNS(W,'w:rFonts');properties.insertBefore(fonts,properties.firstChild)}
+    for(const attribute of Array.from(fonts.attributes)){
+      if(attribute.namespaceURI===W&&attribute.localName.toLowerCase().endsWith('theme'))fonts.removeAttributeNS(W,attribute.localName);
+    }
+    for(const name of ['ascii','hAnsi','eastAsia','cs'])fonts.setAttributeNS(W,`w:${name}`,'標楷體');
+  };
+  for(const run of descendants(document,'r')){
+    let properties=children(run,'rPr')[0];
+    if(!properties){properties=document.createElementNS(W,'w:rPr');run.insertBefore(properties,run.firstChild)}
+    setFont(properties);
+  }
+  for(const properties of descendants(document,'rPr'))setFont(properties);
 }
 
 function tableRows(table){return children(table,'tr')}
@@ -74,23 +91,22 @@ function fillDocument(document,{caseRecord,reviewerName,assessment,criteria}){
     const groupCell=rowCells(scoreRows[category.firstRow])[0];
     const paragraphs=children(groupCell,'p');
     if(paragraphs.length<3)throw new Error('評分表範本格式不符：評比次序段落已變更');
-    setParagraphText(paragraphs[2],ranks[category.id],descendants(paragraphs[1],'r')[0]);
+    appendToEmptyParagraph(paragraphs[2],ranks[category.id]);
     items.forEach((item,subindex)=>{
       const cells=rowCells(scoreRows[category.firstRow+subindex]);
-      const offset=1;
       const score=scoreValue(scores[item.itemId]);
-      setCellText(cells[offset],`${subindex+1}. ${item.itemName||''}`);
-      setCellText(cells[offset+1],item.description||'');
-      setCellText(cells[offset+2],capText(cap));
-      setCellText(cells[offset+3],score===null?'':scoreText(cap*score/100));
+      fillEmptyCell(cells[3],capText(cap));
+      fillEmptyCell(cells[4],score===null?'':scoreText(cap*score/100));
       if(score!==null){completed++;total+=cap*score/100}
     });
     const titleCell=rowCells(opinionRows[index*2])[0];
     const opinionCell=rowCells(opinionRows[index*2+1])[0];
-    setCellText(titleCell,`獎勵項目${ranks[category.id]}、${category.name}`);
-    setCellText(opinionCell,comments[category.id]??'');
+    const titleTexts=descendants(titleCell,'t');
+    if(titleTexts.length!==1||!/^獎勵項目[一二三]、/.test(titleTexts[0].textContent))throw new Error('評分表範本意見標題已變更');
+    titleTexts[0].textContent=titleTexts[0].textContent.replace(/^獎勵項目[一二三]/,`獎勵項目${ranks[category.id]}`);
+    fillEmptyCell(opinionCell,comments[category.id]??'');
   });
-  setCellText(rowCells(scoreRows[17])[0],completed===15?(Math.round((total+Number.EPSILON)*10)/10).toFixed(1):'未完成');
+  changeExistingCellText(rowCells(scoreRows[17])[0],'77',completed===15?(Math.round((total+Number.EPSILON)*10)/10).toFixed(1):'未完成');
   const bodyParagraphs=children(body,'p');
   const paragraphText=paragraph=>descendants(paragraph,'t').map(text=>text.textContent||'').join('');
   const signature=bodyParagraphs.find(paragraph=>paragraphText(paragraph).includes('審查委員：'));
@@ -113,12 +129,16 @@ export async function createTemplateDocxBlob(report){
   const JSZip=globalThis.JSZip;
   if(!JSZip)throw new Error('無法載入 DOCX 範本處理元件');
   const zip=await JSZip.loadAsync(templateBytes());
-  const source=zip.file('word/document.xml');
-  if(!source)throw new Error('評分表範本缺少 Word 內容');
-  const parser=new DOMParser(),document=parser.parseFromString(await source.async('string'),'application/xml');
-  if(document.getElementsByTagName('parsererror').length)throw new Error('無法讀取評分表範本');
-  fillDocument(document,report);
-  zip.file('word/document.xml',new XMLSerializer().serializeToString(document),{createFolders:false});
+  const parser=new DOMParser(),serializer=new XMLSerializer();
+  for(const part of ['word/document.xml','word/styles.xml','word/numbering.xml']){
+    const source=zip.file(part);
+    if(!source)throw new Error(`評分表範本缺少 ${part}`);
+    const document=parser.parseFromString(await source.async('string'),'application/xml');
+    if(document.getElementsByTagName('parsererror').length)throw new Error(`無法讀取評分表範本 ${part}`);
+    if(part==='word/document.xml')fillDocument(document,report);
+    forceKaiFonts(document);
+    zip.file(part,serializer.serializeToString(document),{createFolders:false});
+  }
   const bytes=await zip.generateAsync({type:'uint8array',compression:'DEFLATE'});
   return new Blob([bytes],{type:MIME});
 }

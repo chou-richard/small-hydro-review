@@ -49,6 +49,7 @@ label { display:block; color:#3c475b; font-weight:700; font-size:14px; }
 input,select,textarea { width:100%; margin-top:6px; border:1px solid #bfc9d8; border-radius:8px; padding:9px 10px; color:var(--ink); background:#fff; }
 input:focus,select:focus,textarea:focus { outline:3px solid rgba(0,168,168,.15); border-color:var(--teal); }
 textarea { min-height:90px; resize:vertical; line-height:1.55; }
+.category-comments textarea[data-comment] { min-height:120px; max-width:100%; overflow-y:hidden; resize:none; }
 .btn { display:inline-block; border:1px solid var(--blue); background:var(--blue); color:#fff; padding:9px 14px; border-radius:8px; font-weight:700; text-decoration:none; }
 .btn:hover { filter:brightness(.96); }
 .btn.secondary { color:var(--blue); background:#fff; }
@@ -173,6 +174,7 @@ td input { margin:0; }
   .category-head h3 { font-size:18px; line-height:1.45; }
   .category-subtotal { white-space:normal; }
   .category-comments { padding:13px; }
+  .category-comments textarea[data-comment] { min-height:156px; }
   .comment-save-row { align-items:stretch; flex-direction:column; }
   .comment-save-row .btn { width:100%; }
   .score-summary,.metrics { grid-template-columns:1fr 1fr; }

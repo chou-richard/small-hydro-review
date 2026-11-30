@@ -75,7 +75,7 @@ function rankByCategory(caseRecord){
   return Object.fromEntries(ranked.map((category,index)=>[category.id,RANKS[index]]));
 }
 
-function fillDocument(document,{caseRecord,reviewerName,assessment,criteria}){
+function fillDocument(document,{caseRecord,assessment,criteria}){
   if(!caseRecord||!Array.isArray(criteria))throw new Error('缺少案件或評分項目資料');
   const body=descendants(document,'body')[0],tables=children(body,'tbl');
   if(tables.length<2)throw new Error('評分表範本格式不符：找不到兩個表格');
@@ -109,13 +109,8 @@ function fillDocument(document,{caseRecord,reviewerName,assessment,criteria}){
   changeExistingCellText(rowCells(scoreRows[17])[0],'77',completed===15?(Math.round((total+Number.EPSILON)*10)/10).toFixed(1):'未完成');
   const bodyParagraphs=children(body,'p');
   const paragraphText=paragraph=>descendants(paragraph,'t').map(text=>text.textContent||'').join('');
-  const signature=bodyParagraphs.find(paragraph=>paragraphText(paragraph).includes('審查委員：'));
   const date=bodyParagraphs.find(paragraph=>paragraphText(paragraph).includes('評分日期：'));
-  // Only replace text inside the original runs; the template's tabs and signature prompt remain in place.
-  if(signature){
-    const colon=descendants(signature,'t').find(text=>text.textContent==='：');
-    if(colon)colon.textContent=`：${reviewerName||''}`;
-  }
+  // Keep the original signature line blank for a handwritten signature.
   if(date){
     const parts=dateParts(assessment?.updatedAt),texts=descendants(date,'t');
     const year=texts.find(text=>text.textContent==='年'),month=texts.find(text=>text.textContent==='月'),day=texts.find(text=>text.textContent==='日');

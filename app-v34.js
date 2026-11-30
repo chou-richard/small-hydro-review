@@ -3,7 +3,7 @@ import {getAuth,signInAnonymously,setPersistence,inMemoryPersistence} from 'http
 import {getDatabase,ref,get,set,update,runTransaction} from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js';
 import {firebaseConfig} from './firebase-config.js';
 import qrcode from './qrcode-generator.mjs';
-import {createReviewReportHtml,downloadReviewDoc,printReviewPdf} from './review-report.js?v=2';
+import {createReviewReportHtml,downloadReviewDoc,printReviewPdf} from './review-report.js?v=3';
 
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

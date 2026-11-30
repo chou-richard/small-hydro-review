@@ -43,7 +43,7 @@ export function createReviewReportHtml({caseRecord,reviewerName,assessment,crite
     const items=criteria.filter(item=>item.categoryId===cat.id),cap=cat.weight/5;
     if(items.length!==5)throw new Error(`${cat.name}必須有五個子項，才能套用評分表範本`);
     return items.map((item,index)=>{
-      const score=scoreValue(scores[item.itemId]),actual=score===null?'':(cap*score/100).toFixed(2);
+      const score=scoreValue(scores[item.itemId]),actual=score===null?'':(cap*score/100).toFixed(1);
       const [itemText,description]=TEMPLATE_RUBRIC[cat.id][index];
       const label=index===0?`<td class="group" rowspan="${items.length}">${escapeHtml(cat.name).split('').join('<br>')}<br>評<br>比<br>次<br>序<br>：<br><strong class="rank">${ranks[cat.id]}</strong></td>`:'';
       return `<tr>${label}<td class="item">${escapeHtml(itemText)}</td><td class="description">${escapeHtml(description)}</td><td class="number">${numberText(cap)}</td><td class="number">${actual}</td></tr>`;

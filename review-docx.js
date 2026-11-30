@@ -15,7 +15,7 @@ function children(node,name){return Array.from(node?.children||[]).filter(child=
 function descendants(node,name){return Array.from(node?.getElementsByTagNameNS(W,name)||[])}
 function templateBytes(){const bytes=atob(REVIEW_TEMPLATE_BASE64),result=new Uint8Array(bytes.length);for(let i=0;i<bytes.length;i++)result[i]=bytes.charCodeAt(i);return result}
 function scoreValue(value){if(value===''||value==null)return null;const number=Number(value);return Number.isFinite(number)?Math.max(0,Math.min(100,number)):null}
-function scoreText(value){return Number(value).toFixed(2)}
+function scoreText(value){return Number(value).toFixed(1)}
 function capText(value){return Number.isInteger(value)?String(value):Number(value).toFixed(1)}
 function safeDate(value){const date=value?new Date(value):new Date();return Number.isNaN(date.getTime())?new Date():date}
 function dateParts(value){return Object.fromEntries(new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',year:'numeric',month:'numeric',day:'numeric'}).formatToParts(safeDate(value)).map(part=>[part.type,part.value]))}

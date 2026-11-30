@@ -14,7 +14,7 @@ export function createReviewReportHtml({caseRecord,reviewerName,assessment,crite
     const items=criteria.filter(item=>item.categoryId===cat.id),cap=cat.weight/5;
     return items.map((item,index)=>{
       const score=scoreValue(scores[item.itemId]),actual=score===null?'':(cap*score/100).toFixed(2);
-      const label=index===0?`<td class="group" rowspan="${items.length}">${escapeHtml(cat.name).split('').join('<br>')}<br>評<br>比<br>次<br>序<br>：<br>${rankLabel[order]}</td>`:'';
+      const label=index===0?`<td class="group" rowspan="${items.length}">${escapeHtml(cat.name).split('').join('<br>')}<br>評<br>比<br>次<br>序<br>：<br><strong class="rank">${rankLabel[order]}</strong></td>`:'';
       return `<tr>${label}<td class="item">${index+1}. ${escapeHtml(item.itemName)}</td><td class="description">${escapeHtml(item.description)}</td><td class="number">${numberText(cap)}</td><td class="number">${actual}</td></tr>`;
     }).join('');
   }).join('');
